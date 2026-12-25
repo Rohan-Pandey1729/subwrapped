@@ -17,8 +17,14 @@ export const ColumnMapperModal: React.FC<ColumnMapperModalProps> = ({
   const useSplit = Boolean(mapping.debitCol && mapping.creditCol);
 
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="mapper-title">
-      <div className="modal-panel">
+    <div
+      className="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="mapper-title"
+      onClick={onCancel}
+    >
+      <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
           <div>
             <h2 id="mapper-title">Match columns for {pending.fileName}</h2>

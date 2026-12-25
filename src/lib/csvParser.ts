@@ -187,12 +187,35 @@ export function applyColumnMapping(
   return txns.sort((a, b) => (a.date < b.date ? 1 : -1));
 }
 
+const MAX_CSV_BYTES = 10 * 1024 * 1024; // 10 MB safety cap
+const MAX_CSV_ROWS = 50000;
+
 export async function parseCsvFile(file: File): Promise<{
   transactions?: RawTransaction[];
   pending?: PendingCsvImport;
   error?: string;
 }> {
+  if (file.size > MAX_CSV_BYTES) {
+    return { error: `"${file.name}" is larger than 10 MB. Export just the last 12 months as CSV and try again.` };
+  }
+  const lowerName = file.name.toLowerCase();
+  if (
+    lowerName.endsWith('.pdf') ||
+    lowerName.endsWith('.xlsx') ||
+    lowerName.endsWith('.xls') ||
+    lowerName.endsWith('.png') ||
+    lowerName.endsWith('.jpg') ||
+    lowerName.endsWith('.zip')
+  ) {
+    return {
+      error: `We read .csv files only (for privacy). In your bank portal, choose "Download CSV / Spreadsheet" instead of ${file.name.split('.').pop()?.toUpperCase()}.`,
+    };
+  }
   const text = await file.text();
+  // Reject obvious binary bytes (NUL chars)
+  if (text.includes('\u0000')) {
+    return { error: `"${file.name}" looks like a binary file, not a plain CSV statement.` };
+  }
   return parseCsvText(text, file.name);
 }
 
@@ -209,6 +232,7 @@ export function parseCsvText(text: string, fileName: string): {
   const parsed = Papa.parse<Record<string, string>>(trimmed, {
     header: true,
     skipEmptyLines: 'greedy',
+    preview: MAX_CSV_ROWS,
     transformHeader: (h) => h.trim(),
   });
 

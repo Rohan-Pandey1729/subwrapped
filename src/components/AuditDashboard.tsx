@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  CheckCheck,
   ChevronDown,
   ChevronUp,
   Copy,
@@ -8,6 +9,7 @@ import {
   Image as ImageIcon,
   Plus,
   Search,
+  Sparkles,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -23,44 +25,55 @@ import {
   fmtUsd,
   fmtUsdWhole,
 } from '../lib/auditEngine';
-import { generateCancelScript } from '../lib/exporters';
+import { generateCancelScript, safeExternalUrl } from '../lib/exporters';
 import { CATEGORIES } from '../data/services';
 
 interface AuditDashboardProps {
   subs: SubscriptionItem[];
   maybeRecurring: SubscriptionItem[];
   summary: AuditSummary;
+  isSampleMode: boolean;
   onUpdateSub: (id: string, patch: Partial<SubscriptionItem>) => void;
+  onKeepRemaining: () => void;
   onDeleteSub: (id: string) => void;
   onPromoteMaybe: (id: string) => void;
   onOpenAdd: () => void;
   onOpenQuickPick: () => void;
   onMergeCsv: (files: FileList) => void;
+  onReplaceWithCsv: (files: FileList) => void;
+  onStartFresh: () => void;
   onGoToWrapped: () => void;
   onNotify: (msg: string) => void;
 }
 
 type FilterMode = 'all' | 'alerts' | 'cancel' | 'keep' | 'undecided';
+type SortMode = 'cost' | 'alerts' | 'renewal' | 'name';
 
 export const AuditDashboard: React.FC<AuditDashboardProps> = ({
   subs,
   maybeRecurring,
   summary,
+  isSampleMode,
   onUpdateSub,
+  onKeepRemaining,
   onDeleteSub,
   onPromoteMaybe,
   onOpenAdd,
   onOpenQuickPick,
   onMergeCsv,
+  onReplaceWithCsv,
+  onStartFresh,
   onGoToWrapped,
   onNotify,
 }) => {
   const [filter, setFilter] = useState<FilterMode>('all');
+  const [sortBy, setSortBy] = useState<SortMode>('cost');
   const [query, setQuery] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [showMaybe, setShowMaybe] = useState(false);
   const [showAllAlerts, setShowAllAlerts] = useState(false);
   const mergeRef = useRef<HTMLInputElement>(null);
+  const replaceRef = useRef<HTMLInputElement>(null);
 
   const alertSubIds = useMemo(() => {
     const s = new Set<string>();
@@ -70,9 +83,12 @@ export const AuditDashboard: React.FC<AuditDashboardProps> = ({
     return s;
   }, [summary.alerts]);
 
+  const reviewedCount = summary.totalSubs - summary.undecidedCount;
+  const reviewedPct = summary.totalSubs > 0 ? Math.round((reviewedCount / summary.totalSubs) * 100) : 0;
+
   const filteredSubs = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return subs.filter((s) => {
+    const list = subs.filter((s) => {
       if (filter === 'alerts' && !alertSubIds.has(s.id) && !s.previousAmount) return false;
       if (filter === 'cancel' && s.triage !== 'cancel' && s.triage !== 'downgrade') return false;
       if (filter === 'keep' && s.triage !== 'keep') return false;
@@ -80,7 +96,32 @@ export const AuditDashboard: React.FC<AuditDashboardProps> = ({
       if (q && !s.name.toLowerCase().includes(q) && !s.category.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [subs, filter, query, alertSubIds]);
+
+    return [...list].sort((a, b) => {
+      if (sortBy === 'alerts') {
+        const aHas = alertSubIds.has(a.id) || a.previousAmount !== undefined ? 1 : 0;
+        const bHas = alertSubIds.has(b.id) || b.previousAmount !== undefined ? 1 : 0;
+        if (bHas !== aHas) return bHas - aHas;
+      } else if (sortBy === 'renewal') {
+        const aR = a.nextRenewal || '9999-12-31';
+        const bR = b.nextRenewal || '9999-12-31';
+        if (aR !== bR) return aR < bR ? -1 : 1;
+      } else if (sortBy === 'name') {
+        return a.name.localeCompare(b.name);
+      }
+      return b.annualEquiv - a.annualEquiv;
+    });
+  }, [subs, filter, sortBy, query, alertSubIds]);
+
+  const jumpToSub = (subId: string) => {
+    setFilter('all');
+    setQuery('');
+    setExpandedId(subId);
+    setTimeout(() => {
+      const el = document.getElementById(`sub-card-${subId}`);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 60);
+  };
 
   const copyScript = async (sub: SubscriptionItem, kind: 'cancel' | 'duplicate' | 'price-hike') => {
     const script = generateCancelScript(kind, sub.name, sub.amount, sub.previousAmount);
@@ -94,6 +135,44 @@ export const AuditDashboard: React.FC<AuditDashboardProps> = ({
 
   return (
     <div>
+      {/* Clear Sample Banner so users never mistake demo data for their own */}
+      {isSampleMode && (
+        <div className="sample-banner no-print" role="status">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
+            <Sparkles size={16} color="var(--accent-warn)" style={{ flexShrink: 0 }} />
+            <span style={{ fontSize: '0.86rem' }}>
+              <strong>Sample preview:</strong> Viewing fake 2026 data so you can try every button safely.
+            </span>
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            <input
+              ref={replaceRef}
+              type="file"
+              accept=".csv,text/csv"
+              multiple
+              className="sr-only"
+              onChange={(e) => {
+                if (e.target.files && e.target.files.length > 0) {
+                  onReplaceWithCsv(e.target.files);
+                  e.target.value = '';
+                }
+              }}
+            />
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => replaceRef.current?.click()}
+            >
+              <Upload size={13} />
+              Upload My Real CSV
+            </button>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={onStartFresh}>
+              Start Fresh
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Workspace Header */}
       <div className="workspace-header">
         <div>
@@ -173,6 +252,33 @@ export const AuditDashboard: React.FC<AuditDashboardProps> = ({
         </div>
       </section>
 
+      {/* Review Progress Bar */}
+      {summary.totalSubs > 0 && (
+        <div className="review-progress no-print" aria-label="Review progress">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+            <span style={{ fontSize: '0.84rem', fontWeight: 600 }}>
+              {reviewedCount === summary.totalSubs
+                ? `All ${summary.totalSubs} subscriptions reviewed — ready for your Wrapped card!`
+                : `Reviewed ${reviewedCount} of ${summary.totalSubs} subscriptions (${reviewedPct}%)`}
+            </span>
+            {summary.undecidedCount > 0 && (
+              <button
+                type="button"
+                className="text-link-btn"
+                style={{ fontSize: '0.8rem' }}
+                onClick={onKeepRemaining}
+              >
+                <CheckCheck size={14} />
+                Mark {summary.undecidedCount} remaining as Keep
+              </button>
+            )}
+          </div>
+          <div className="progress-track">
+            <div className="progress-fill" style={{ width: `${reviewedPct}%` }} />
+          </div>
+        </div>
+      )}
+
       {/* Leak Alerts */}
       {summary.alerts.length > 0 && (
         <section className="alerts-section" aria-label="Detected leak alerts">
@@ -193,17 +299,41 @@ export const AuditDashboard: React.FC<AuditDashboardProps> = ({
             )}
           </div>
           <div className="alerts-grid">
-            {(showAllAlerts ? summary.alerts : summary.alerts.slice(0, 6)).map((alert) => (
-              <div key={alert.id} className={`alert-card ${alert.severity}`}>
-                <div className="alert-top">
-                  <span className="alert-title">{alert.title}</span>
-                  <span className="alert-impact">
-                    {alert.type === 'duplicate' ? fmtUsd(alert.impactYearly) : `~${fmtUsdWhole(alert.impactYearly)}/yr`}
-                  </span>
+            {(showAllAlerts ? summary.alerts : summary.alerts.slice(0, 6)).map((alert) => {
+              const targetSub = alert.subId ? subs.find((s) => s.id === alert.subId) : undefined;
+              return (
+                <div key={alert.id} className={`alert-card ${alert.severity}`}>
+                  <div className="alert-top">
+                    <span className="alert-title">{alert.title}</span>
+                    <span className="alert-impact">
+                      {alert.type === 'duplicate' ? fmtUsd(alert.impactYearly) : `~${fmtUsdWhole(alert.impactYearly)}/yr`}
+                    </span>
+                  </div>
+                  <p className="alert-detail">{alert.detail}</p>
+                  {targetSub && (
+                    <div className="alert-actions no-print">
+                      <button
+                        type="button"
+                        className="alert-link-btn"
+                        onClick={() => jumpToSub(targetSub.id)}
+                      >
+                        Jump to {targetSub.name} →
+                      </button>
+                      {alert.type === 'duplicate' && (
+                        <button
+                          type="button"
+                          className="alert-link-btn"
+                          onClick={() => copyScript(targetSub, 'duplicate')}
+                        >
+                          <Copy size={11} />
+                          Copy refund email
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
-                <p className="alert-detail">{alert.detail}</p>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </section>
       )}
@@ -214,7 +344,7 @@ export const AuditDashboard: React.FC<AuditDashboardProps> = ({
           {(
             [
               ['all', `All (${subs.length})`],
-              ['alerts', `Alerts (${summary.alerts.filter((a) => a.subId).length})`],
+              ['alerts', `Alerts (${subs.filter((s) => alertSubIds.has(s.id) || s.previousAmount !== undefined).length})`],
               ['cancel', `Cut / Trim (${summary.cutCount + summary.downgradeCount})`],
               ['keep', `Kept (${summary.keepCount})`],
               ['undecided', `Review (${summary.undecidedCount})`],
@@ -231,16 +361,31 @@ export const AuditDashboard: React.FC<AuditDashboardProps> = ({
           ))}
         </div>
 
-        <div className="search-input-wrap">
-          <Search size={14} />
-          <input
-            type="search"
-            className="search-input"
-            placeholder="Filter subscriptions..."
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            aria-label="Filter subscriptions"
-          />
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+          <select
+            id="audit-sort-select"
+            aria-label="Sort subscriptions"
+            className="sort-select"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as SortMode)}
+          >
+            <option value="cost">Sort: Highest yearly</option>
+            <option value="alerts">Sort: Alerts first</option>
+            <option value="renewal">Sort: Next renewal</option>
+            <option value="name">Sort: Name A–Z</option>
+          </select>
+
+          <div className="search-input-wrap">
+            <Search size={14} />
+            <input
+              type="search"
+              className="search-input"
+              placeholder="Filter subscriptions..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              aria-label="Filter subscriptions"
+            />
+          </div>
         </div>
       </div>
 
@@ -256,6 +401,7 @@ export const AuditDashboard: React.FC<AuditDashboardProps> = ({
           filteredSubs.map((sub) => {
             const isExpanded = expandedId === sub.id;
             const hasAlert = alertSubIds.has(sub.id);
+            const safeCancelUrl = safeExternalUrl(sub.cancelUrl);
             const difficultyLabel =
               sub.difficulty === 'hard'
                 ? 'Boss-fight cancel'
@@ -265,6 +411,7 @@ export const AuditDashboard: React.FC<AuditDashboardProps> = ({
 
             return (
               <article
+                id={`sub-card-${sub.id}`}
                 key={sub.id}
                 className={`sub-row ${sub.triage === 'cancel' ? 'is-cancel' : ''} ${
                   sub.triage === 'keep' ? 'is-keep' : ''
@@ -342,11 +489,11 @@ export const AuditDashboard: React.FC<AuditDashboardProps> = ({
                         </div>
                       )}
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
-                        {sub.cancelUrl && (
+                        {safeCancelUrl && (
                           <a
-                            href={sub.cancelUrl}
+                            href={safeCancelUrl}
                             target="_blank"
-                            rel="noreferrer"
+                            rel="noopener noreferrer"
                             className="btn btn-primary btn-sm"
                           >
                             Direct Cancel Page
@@ -400,7 +547,7 @@ export const AuditDashboard: React.FC<AuditDashboardProps> = ({
                             value={sub.amount}
                             onChange={(e) => {
                               const val = Number(e.target.value);
-                              if (Number.isFinite(val) && val >= 0) {
+                              if (Number.isFinite(val) && val >= 0 && val <= 25000) {
                                 onUpdateSub(sub.id, { amount: val });
                               }
                             }}
@@ -457,7 +604,7 @@ export const AuditDashboard: React.FC<AuditDashboardProps> = ({
                             value={sub.downgradeMonthly ?? Number((sub.monthlyEquiv * 0.5).toFixed(2))}
                             onChange={(e) => {
                               const v = Number(e.target.value);
-                              if (Number.isFinite(v) && v >= 0) {
+                              if (Number.isFinite(v) && v >= 0 && v <= 25000) {
                                 onUpdateSub(sub.id, { downgradeMonthly: v });
                               }
                             }}

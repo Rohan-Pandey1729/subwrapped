@@ -9,11 +9,14 @@ import {
   Upload,
 } from 'lucide-react';
 
+import { BankGuideDrawer } from './BankGuideDrawer';
+
 interface LandingViewProps {
   onFilesSelected: (files: FileList) => void;
   onPasteSubmit: (text: string) => void;
   onOpenQuickPick: () => void;
   onLoadSample: () => void;
+  onDownloadSampleCsv: () => void;
   hasExistingAudit: boolean;
   onResumeAudit: () => void;
 }
@@ -23,6 +26,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
   onPasteSubmit,
   onOpenQuickPick,
   onLoadSample,
+  onDownloadSampleCsv,
   hasExistingAudit,
   onResumeAudit,
 }) => {
@@ -180,6 +184,8 @@ export const LandingView: React.FC<LandingViewProps> = ({
               Paste statement rows instead
             </button>
           </div>
+
+          <BankGuideDrawer onDownloadSampleCsv={onDownloadSampleCsv} />
 
           <div className="hero-trust-strip">
             <span className="trust-item">

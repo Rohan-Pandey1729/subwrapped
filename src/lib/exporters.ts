@@ -1,6 +1,31 @@
 import type { AuditSummary, SubscriptionItem } from './types';
 import { cadenceMultiplierToMonthly, fmtUsd } from './auditEngine';
 
+/** Only allow safe https: URLs before rendering external links or embedding in exports */
+export function safeExternalUrl(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  try {
+    const parsed = new URL(raw.trim());
+    if (parsed.protocol === 'https:') return parsed.toString();
+    return undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Neutralize CSV / Excel formula injection (CWE-1236).
+ * Any cell beginning with =, +, -, @, tab, or CR is prefixed with a single quote.
+ */
+export function sanitizeCsvCell(value: string | number | undefined): string {
+  const str = String(value ?? '');
+  const trimmedLeading = str.replace(/\r?\n/g, ' ');
+  const neutralized = /^[=+\-@\t\r]/.test(trimmedLeading)
+    ? `'${trimmedLeading}`
+    : trimmedLeading;
+  return `"${neutralized.replace(/"/g, '""')}"`;
+}
+
 function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -13,11 +38,16 @@ function downloadBlob(blob: Blob, filename: string) {
 }
 
 function icsDate(iso: string): string {
-  return iso.replace(/-/g, '');
+  const clean = /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso : '2027-01-15';
+  return clean.replace(/-/g, '');
 }
 
 function escapeIcs(text: string): string {
-  return text.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+  return text
+    .replace(/\\/g, '\\\\')
+    .replace(/;/g, '\\;')
+    .replace(/,/g, '\\,')
+    .replace(/\r?\n/g, '\\n');
 }
 
 /**
@@ -53,16 +83,17 @@ export function exportRenewalCalendarIcs(subs: SubscriptionItem[], singleOnly = 
         ? 'MONTHLY;INTERVAL=3'
         : 'YEARLY';
 
+    const safeUrl = safeExternalUrl(s.cancelUrl);
     lines.push('BEGIN:VEVENT');
-    lines.push(`UID:${s.id}-${dStart}@subwrapped.vercel.app`);
+    lines.push(`UID:${s.id.replace(/[^a-zA-Z0-9_-]/g, '')}-${dStart}@subwrapped.vercel.app`);
     lines.push(`DTSTAMP:${stamp}`);
     lines.push(`DTSTART;VALUE=DATE:${dStart}`);
     lines.push(`RRULE:FREQ=${freq}`);
     lines.push(`SUMMARY:${escapeIcs(`Renewal Check: ${s.name} (${fmtUsd(s.amount)})`)}`);
     lines.push(
       `DESCRIPTION:${escapeIcs(
-        `SubWrapped Renewal Guard — Est. ${fmtUsd(s.amount)} (${s.cadence}). ${
-          s.cancelUrl ? `Cancel link: ${s.cancelUrl}` : ''
+        `SubWrapped Renewal Guard — Est. ${fmtUsd(s.amount)} (${s.cadence}).${
+          safeUrl ? ` Cancel link: ${safeUrl}` : ''
         }`
       )}`
     );
@@ -108,13 +139,25 @@ export function exportAuditCsv(subs: SubscriptionItem[]) {
       s.previousAmount ? s.previousAmount.toFixed(2) : '',
       s.nextRenewal || '',
       s.difficulty || '',
-      s.cancelUrl || '',
+      safeExternalUrl(s.cancelUrl) || '',
       s.notes || '',
-    ].map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(',');
+    ]
+      .map(sanitizeCsvCell)
+      .join(',');
   });
 
   const csv = [headers.join(','), ...rows].join('\r\n');
   downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), 'subwrapped-2027-reset.csv');
+}
+
+/** Downloads a clean sample CSV so hesitant visitors can test uploading a real file first */
+export function downloadSampleCsv(txns: { date: string; description: string; amount: number }[]) {
+  const headers = ['Transaction Date', 'Description', 'Amount'];
+  const rows = txns.map((t) =>
+    [t.date, t.description, (-Math.abs(t.amount)).toFixed(2)].map(sanitizeCsvCell).join(',')
+  );
+  const csv = [headers.join(','), ...rows].join('\r\n');
+  downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), 'sample-2026-statement.csv');
 }
 
 export function generateCancelScript(

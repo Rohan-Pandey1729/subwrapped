@@ -69,8 +69,14 @@ export const QuickPickModal: React.FC<QuickPickModalProps> = ({
   const visibleCats = ['All', ...CATEGORIES.filter((c) => c !== 'Finance & Bills' && c !== 'Other')] as const;
 
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="quickpick-title">
-      <div className="modal-panel">
+    <div
+      className="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="quickpick-title"
+      onClick={onClose}
+    >
+      <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
           <div>
             <h2 id="quickpick-title">60-Second Subscription Quick-Pick</h2>

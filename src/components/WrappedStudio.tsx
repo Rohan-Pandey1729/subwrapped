@@ -184,7 +184,7 @@ export const WrappedStudio: React.FC<WrappedStudioProps> = ({ summary, subs, onN
               <a
                 href={tweetIntent}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="btn btn-secondary btn-sm"
               >
                 <Share2 size={14} />

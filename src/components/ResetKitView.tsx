@@ -15,6 +15,7 @@ import {
   exportAuditCsv,
   exportRenewalCalendarIcs,
   generateCancelScript,
+  safeExternalUrl,
 } from '../lib/exporters';
 
 interface ResetKitViewProps {
@@ -35,7 +36,8 @@ export const ResetKitView: React.FC<ResetKitViewProps> = ({ summary, subs, onNot
     : '';
 
   const actionList = subs.filter((s) => s.triage === 'cancel' || s.triage === 'downgrade');
-  const checkoutLive = Boolean(APP_CONFIG.proCheckoutUrl);
+  const safeCheckoutUrl = safeExternalUrl(APP_CONFIG.proCheckoutUrl);
+  const checkoutLive = Boolean(safeCheckoutUrl);
 
   const handleCopyScript = async () => {
     if (!scriptText) return;
@@ -80,11 +82,11 @@ export const ResetKitView: React.FC<ResetKitViewProps> = ({ summary, subs, onNot
               {checkoutLive ? `$${APP_CONFIG.proPriceUsd}` : '$0'}
               <small>{checkoutLive ? 'one-time · forever' : 'founding preview (reg. $9)'}</small>
             </div>
-            {checkoutLive ? (
+            {checkoutLive && safeCheckoutUrl ? (
               <a
-                href={APP_CONFIG.proCheckoutUrl}
+                href={safeCheckoutUrl}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="btn btn-leak"
               >
                 <Sparkles size={15} />

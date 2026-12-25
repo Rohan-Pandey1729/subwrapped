@@ -1870,6 +1870,211 @@ a {
 }
 
 /* ============================================================================
+   Usability & Security Proof Additions
+   ============================================================================ */
+
+.privacy-tag-btn {
+  border: 1px solid rgba(27, 107, 74, 0.22);
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+.privacy-tag-btn:hover {
+  background: var(--accent-save-mid);
+  border-color: var(--accent-save);
+}
+
+.bank-guide-wrap {
+  margin-top: 14px;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  background: rgba(253, 252, 249, 0.72);
+  overflow: hidden;
+}
+
+.bank-guide-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border: none;
+  background: transparent;
+  padding: 11px 14px;
+  font-size: 0.83rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  text-align: left;
+  transition: background 140ms ease, color 140ms ease;
+}
+
+.bank-guide-toggle:hover {
+  background: var(--bg-thermal);
+  color: var(--ink-primary);
+}
+
+.bank-guide-body {
+  padding: 14px;
+  border-top: 1px solid var(--border-hairline);
+  background: var(--bg-thermal);
+}
+
+.bank-steps-list {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 0.86rem;
+  color: var(--ink-secondary);
+  line-height: 1.5;
+}
+
+.bank-guide-foot {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border-dashed);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sample-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: #fcf6ea;
+  border: 1px solid rgba(166, 98, 15, 0.28);
+  border-radius: var(--radius-sm);
+  padding: 12px 16px;
+  margin-bottom: 18px;
+}
+
+.review-progress {
+  background: var(--bg-thermal);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  padding: 12px 16px;
+  margin-bottom: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.progress-track {
+  height: 7px;
+  border-radius: 999px;
+  background: var(--bg-parchment);
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent-save);
+  transition: width 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.alert-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.alert-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 3px;
+}
+
+.alert-link-btn:hover {
+  color: var(--accent-leak);
+  text-decoration-color: var(--accent-leak);
+}
+
+.sort-select {
+  padding: 8px 12px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 999px;
+  background: var(--bg-thermal);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.sort-select:focus {
+  outline: none;
+  border-color: var(--ink-primary);
+}
+
+.security-proof-box {
+  background: #f2f8f5;
+  border: 1px solid rgba(27, 107, 74, 0.24);
+  border-radius: var(--radius-sm);
+  padding: 14px 16px;
+}
+
+.security-checklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  font-size: 0.86rem;
+  color: var(--ink-secondary);
+  line-height: 1.5;
+}
+
+.security-checklist li {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+
+.security-checklist svg {
+  color: var(--accent-save);
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+
+.security-checklist code {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  background: var(--bg-parchment);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+.toast-undo-btn {
+  border: 1px solid rgba(246, 242, 233, 0.35);
+  background: rgba(246, 242, 233, 0.14);
+  color: var(--ink-inverse);
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.toast-undo-btn:hover {
+  background: rgba(246, 242, 233, 0.26);
+}
+
+/* ============================================================================
    Print / PDF Export Stylesheet
    ============================================================================ */
 

@@ -44,8 +44,14 @@ export const AddSubscriptionModal: React.FC<AddSubscriptionModalProps> = ({ onCl
   };
 
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="add-sub-title">
-      <div className="modal-panel narrow">
+    <div
+      className="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="add-sub-title"
+      onClick={onClose}
+    >
+      <div className="modal-panel narrow" onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
           <div>
             <h2 id="add-sub-title">Add subscription</h2>
