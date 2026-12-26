@@ -21,10 +21,16 @@ import {
 interface ResetKitViewProps {
   summary: AuditSummary;
   subs: SubscriptionItem[];
+  proUnlocked: boolean;
   onNotify: (msg: string) => void;
 }
 
-export const ResetKitView: React.FC<ResetKitViewProps> = ({ summary, subs, onNotify }) => {
+export const ResetKitView: React.FC<ResetKitViewProps> = ({
+  summary,
+  subs,
+  proUnlocked,
+  onNotify,
+}) => {
   const [pledgeName, setPledgeName] = useState('');
   const [noBuyRule, setNoBuyRule] = useState('No new subscriptions without a 7-day wait & canceling one old plan.');
   const [scriptSubId, setScriptSubId] = useState(subs[0]?.id || '');
@@ -68,21 +74,45 @@ export const ResetKitView: React.FC<ResetKitViewProps> = ({ summary, subs, onNot
         <section className="pro-banner no-print" aria-label="2027 Reset Pack pricing">
           <div>
             <p className="hero-kicker" style={{ color: '#F08C79', marginBottom: 8 }}>
-              {checkoutLive ? 'One-Time Purchase · No Subscription' : 'Founding Launch Week · All Tools Unlocked'}
+              {proUnlocked
+                ? 'Unlocked · Thank You For Supporting SubWrapped'
+                : checkoutLive
+                ? 'One-Time Purchase · No Subscription'
+                : 'Founding Launch Week · All Tools Unlocked'}
             </p>
-            <h2>A subscription killer shouldn’t bill you monthly.</h2>
+            <h2>
+              {proUnlocked
+                ? 'Your 2027 Reset Pack is unlocked.'
+                : 'A subscription killer shouldn’t bill you monthly.'}
+            </h2>
             <p>
-              {checkoutLive
-                ? 'Unlock the complete 2027 Reset Pack once: full multi-renewal .ics calendar guard, printable PDF action checklist, clean CSV backup, and every Wrapped theme.'
+              {proUnlocked
+                ? 'Every export below is saved and ready to download on this device—thank you for helping keep SubWrapped independent and privacy-first!'
+                : checkoutLive
+                ? 'Support independent development and grab the complete 2027 Reset Pack once: full multi-renewal .ics calendar guard, printable PDF action checklist, clean CSV backup, and every Wrapped theme.'
                 : 'During our Dec 25 → Jan 2027 founding launch, every export below is free to try. Keep it bookmarked—and share your Wrapped card with a friend if it saved you money.'}
             </p>
           </div>
           <div className="pro-price-box">
             <div className="pro-price">
-              {checkoutLive ? `$${APP_CONFIG.proPriceUsd}` : '$0'}
-              <small>{checkoutLive ? 'one-time · forever' : 'founding preview (reg. $9)'}</small>
+              {proUnlocked ? '✓' : checkoutLive ? `$${APP_CONFIG.proPriceUsd}` : '$0'}
+              <small>
+                {proUnlocked
+                  ? 'reset pack unlocked'
+                  : checkoutLive
+                  ? 'one-time · forever'
+                  : 'founding preview (reg. $9)'}
+              </small>
             </div>
-            {checkoutLive && safeCheckoutUrl ? (
+            {proUnlocked ? (
+              <span
+                className="btn btn-save"
+                style={{ cursor: 'default' }}
+              >
+                <CheckCircle2 size={15} />
+                Unlocked
+              </span>
+            ) : checkoutLive && safeCheckoutUrl ? (
               <a
                 href={safeCheckoutUrl}
                 target="_blank"

@@ -126,6 +126,13 @@ export function App() {
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
   const [pendingCsv, setPendingCsv] = useState<PendingCsvImport | null>(null);
   const [toast, setToast] = useState<{ msg: string; undo?: () => void } | null>(null);
+  const [proUnlocked, setProUnlocked] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(APP_CONFIG.proUnlockKey) === 'true';
+    } catch {
+      return false;
+    }
+  });
 
   const notify = (msg: string, undo?: () => void) => {
     setToast({ msg, undo });
@@ -136,6 +143,24 @@ export function App() {
     const t = setTimeout(() => setToast(null), toast.undo ? 5500 : 2800);
     return () => clearTimeout(t);
   }, [toast]);
+
+  // Handle Polar / Stripe post-checkout redirect (?unlocked=1&checkout_id=...)
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('unlocked') === '1') {
+        localStorage.setItem(APP_CONFIG.proUnlockKey, 'true');
+        setProUnlocked(true);
+        setView(saved?.subs?.length ? 'kit' : 'landing');
+        notify('Thank you! Your 2027 Reset Pack is unlocked on this device.');
+        // Strip checkout query params so shared URLs stay clean
+        window.history.replaceState({}, '', window.location.pathname);
+      }
+    } catch {
+      // ignore storage/history errors
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Global Escape key closes any open modal for effortless keyboard navigation
   useEffect(() => {
@@ -481,7 +506,12 @@ export function App() {
         )}
 
         {view === 'kit' && (
-          <ResetKitView summary={summary} subs={subs} onNotify={notify} />
+          <ResetKitView
+            summary={summary}
+            subs={subs}
+            proUnlocked={proUnlocked}
+            onNotify={notify}
+          />
         )}
       </main>
 
